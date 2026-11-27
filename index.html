@@ -241,6 +241,11 @@ $('cam').onchange=e=>{const f=e.target.files[0];if(f)makePhoto(f);e.target.value
 $('save').onclick=async()=>{
   if(!photos.length)return;const base=(plan.s||'숙제')+'_'+plan.h[cur][0].slice(0,20);
   const files=photos.map((p,i)=>new File([p.b],base+(photos.length>1?'_'+(i+1):'')+'.jpg',{type:'image/jpeg'}));
+  if(window.AndroidApp){
+    try{const list=await Promise.all(files.map(f=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok({name:f.name,data:String(fr.result).split(',')[1]});fr.onerror=no;fr.readAsDataURL(f)})));
+      AndroidApp.share(JSON.stringify(list),resultText());note($('sendMsg'),'공유 창에서 카카오톡을 골라 선생님께 보내면 끝이에요.')}
+    catch(e){note($('sendMsg'),'사진을 보내지 못했어요. 다시 눌러 주세요.')}
+    return}
   if(navigator.canShare&&navigator.canShare({files})){
     try{await navigator.share({files,text:resultText()});note($('sendMsg'),'공유 창에서 카카오톡을 골라 선생님께 보내면 끝이에요.');return}
     catch(err){if(err&&err.name==='AbortError'){note($('sendMsg'),'보내기를 취소했어요.');return}}
@@ -262,7 +267,7 @@ $('make').onclick=()=>{
   const h=[...$('rows').children].map(r=>[r.children[0].value.trim(),Math.round(+r.children[1].value)]).filter(r=>r[0]&&r[1]>0);
   if(!h.length){note($('outMsg'),'숙제 이름과 시간을 하나 이상 적어 주세요.');$('out').classList.remove('hide');return}
   const s=$('stu').value.trim(),code='HW1.'+enc({s,h,t:now()});
-  const link=location.origin+location.pathname+'#'+code;
+  const link=(location.hostname.endsWith('github.io')?location.origin+location.pathname:'https://habeomael-dev.github.io/homework-timer/')+'#'+code;
   $('outTxt').value=(s?s+' 학생, ':'')+'오늘 숙제예요!\n'+h.map(r=>'· '+r[0]+' ('+r[1]+'분)').join('\n')+'\n\n아래 링크를 눌러 시작하세요.\n'+link;
   $('out').classList.remove('hide');$('outMsg').classList.add('hide');store.set('hw_tea',{s,h});
 };
@@ -273,6 +278,8 @@ renderList();
 setInterval(()=>{if(cur===null&&!$('vList').classList.contains('hide'))renderList()},1000);
 const fromHash=()=>{if(location.hash.indexOf('HW1.')>=0&&loadCode(decodeURIComponent(location.hash))){history.replaceState(null,'',location.pathname);clearInterval(tick);cur=null;mode(false)}};
 fromHash();window.addEventListener('hashchange',fromHash);
+window.appBack=()=>{if(!$('vTimer').classList.contains('hide')){$('back').click();return true}if(!$('vTea').classList.contains('hide')){mode(false);return true}return false};
+window.appLoad=t=>{if(loadCode(t)){clearInterval(tick);cur=null;mode(false)}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(ac&&ac.state!=='running')try{ac.resume()}catch(e){}draw()}});
 }
 </script>

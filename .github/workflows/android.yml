@@ -1,0 +1,35 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Copy web app into the APK
+        run: mkdir -p android/app/src/main/assets && cp index.html android/app/src/main/assets/index.html
+      - name: Build APK
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+      - name: Publish download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk homework-timer.apk
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk homework-timer.apk --title "숙제 타이머 안드로이드 앱" --notes "휴대폰에서 homework-timer.apk 를 눌러 내려받아 설치하세요." --target ${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homework-timer-apk
+          path: homework-timer.apk
