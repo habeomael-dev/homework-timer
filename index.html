@@ -102,7 +102,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--hl);outl
       <button class="btn" id="go">시작</button>
       <button class="btn alt" id="reset">처음부터</button>
     </div>
-    <p class="small" style="text-align:center">다른 앱을 봐도 시간은 계속 흘러요.</p>
+    <p class="small" style="text-align:center">끝나면 알림음이 울려요. 무음 모드는 꺼 두세요. <button class="back" id="testSnd" style="min-height:32px">소리 미리 듣기</button></p>
   </div>
   <div class="card" id="shoot">
     <h2>숙제 사진 찍기</h2>
@@ -190,8 +190,10 @@ function draw(){
   $('camBtn').disabled=!fin;
   $('shootHint').textContent=fin?'숙제한 공책이나 책이 잘 보이게 찍어 주세요. 사진에 이름과 시간이 자동으로 적혀요.':'시간이 다 지나면 사진을 찍을 수 있어요.';
 }
-function buzz(){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
-  try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.2,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.3);o.start(a.currentTime+t);o.stop(a.currentTime+t+.3)})}catch(e){}}
+let ac=null;
+function unlock(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume();const o=ac.createOscillator(),g=ac.createGain();g.gain.value=0;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.05)}catch(e){}}
+function chime(){try{unlock();const t0=ac.currentTime+.05;[0,1].forEach(r=>[523.25,659.25,783.99].forEach((f,k)=>{const t=t0+r*1.1+k*.18,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.start(t);o.stop(t+.95)}))}catch(e){}}
+function buzz(){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}chime()}
 
 /* 사진에 이름, 숙제, 시간 찍기 */
 function makePhoto(file){
@@ -221,7 +223,8 @@ function addRow(n,m){const d=document.createElement('div');d.className='row';d.i
 $('mStu').onclick=()=>mode(false);$('mTea').onclick=()=>mode(true);
 $('list').onclick=e=>{const b=e.target.closest('.hw');if(b)open(+b.dataset.i)};
 $('back').onclick=()=>{clearInterval(tick);cur=null;renderList();show('vList')};
-$('go').onclick=()=>{const s=S(cur);if(s.run){s.acc+=now()-s.run;s.run=null}else s.run=now();save();draw()};
+$('go').onclick=()=>{unlock();const s=S(cur);if(s.run){s.acc+=now()-s.run;s.run=null}else s.run=now();save();draw()};
+$('testSnd').onclick=()=>chime();
 $('reset').onclick=()=>{st[key(cur)]={acc:0,run:null,done:null};save();draw()};
 $('camBtn').onclick=()=>$('cam').click();
 $('cam').onchange=e=>{const f=e.target.files[0];if(f)makePhoto(f);e.target.value=''};
@@ -259,6 +262,7 @@ renderList();
 setInterval(()=>{if(cur===null&&!$('vList').classList.contains('hide'))renderList()},1000);
 const fromHash=()=>{if(location.hash.indexOf('HW1.')>=0&&loadCode(decodeURIComponent(location.hash))){history.replaceState(null,'',location.pathname);clearInterval(tick);cur=null;mode(false)}};
 fromHash();window.addEventListener('hashchange',fromHash);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(ac&&ac.state!=='running')try{ac.resume()}catch(e){}draw()}});
 }
 </script>
 </body>
