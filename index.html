@@ -257,7 +257,8 @@ $('copyOut').onclick=()=>copy($('outTxt').value,$('outMsg'));
 const prev=store.get('hw_tea');$('stu').value=prev?prev.s:'';(prev?prev.h:[['',''],['','']]).forEach(r=>addRow(r[0],r[1]));
 renderList();
 setInterval(()=>{if(cur===null&&!$('vList').classList.contains('hide'))renderList()},1000);
-if(location.hash.indexOf('HW1.')>=0){if(loadCode(decodeURIComponent(location.hash)))history.replaceState(null,'',location.pathname)}
+const fromHash=()=>{if(location.hash.indexOf('HW1.')>=0&&loadCode(decodeURIComponent(location.hash))){history.replaceState(null,'',location.pathname);clearInterval(tick);cur=null;mode(false)}};
+fromHash();window.addEventListener('hashchange',fromHash);
 }
 </script>
 </body>
