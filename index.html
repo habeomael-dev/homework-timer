@@ -52,7 +52,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--hl);outl
 #arc{transition:stroke-dashoffset .9s linear}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .two .btn{margin-top:0}
-.photo img{width:100%;border-radius:14px;display:block;border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.th{position:relative}.th img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block;border:1px solid var(--line)}.th .x{position:absolute;top:4px;right:4px;width:36px;height:36px;background:rgba(0,0,0,.6);color:#fff;border:0;font-size:18px}
 .msg{border-radius:12px;padding:10px 12px;font-size:15px;margin-top:10px;background:var(--bg)}
 .hide{display:none!important}
 .back{border:0;background:none;color:var(--blue);font:600 16px "Gothic A1";min-height:44px;padding:0;cursor:pointer}
@@ -110,7 +110,8 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--hl);outl
     <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
     <button class="btn hl" id="camBtn" disabled>카메라로 찍기</button>
     <div class="photo hide" id="photoBox" style="margin-top:12px">
-      <img id="photo" alt="이름과 시간이 찍힌 숙제 사진">
+      <p class="small" id="pCount" style="margin:0 0 8px"></p>
+      <div class="grid" id="grid"></div>
       <button class="btn" id="save">카톡으로 보내기</button>
       <button class="btn alt" id="copyTxt">결과 메시지 복사</button>
       <div class="msg hide" id="sendMsg"></div>
@@ -147,7 +148,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const SAMPLE={s:'',h:[['수학 익힘책 24~27쪽',30],['영어 단어 20개 외우기',20],['국어 독해 2지문',25]],sample:true};
 let plan=store.get('hw_plan')||SAMPLE;
 let st=store.get('hw_state')||{};   // key -> {acc, run, done}
-let cur=null, tick=null, photoBlob=null;
+let cur=null, tick=null, photos=[];
 const key=i=>(plan.id||'x')+':'+i;
 const pad=n=>String(n).padStart(2,'0');
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+':'+pad(m)+':'+pad(x):pad(m)+':'+pad(x)};
@@ -174,7 +175,7 @@ function renderList(){
     return '<button class="hw'+(s.done?' done':'')+'" data-i="'+i+'"><span><b>'+esc(h[0])+'</b>'+tag+'</span><span class="m">'+(s.done?'끝':(s.acc||s.run?fmt(left):h[1]+'분'))+'</span></button>'}).join('');
 }
 
-function open(i){cur=i;photoBlob=null;$('photoBox').classList.add('hide');$('sendMsg').classList.add('hide');$('tName').textContent=plan.h[i][0];show('vTimer');draw();clearInterval(tick);tick=setInterval(draw,500)}
+function open(i){cur=i;photos=[];renderPhotos();$('photoBox').classList.add('hide');$('sendMsg').classList.add('hide');$('tName').textContent=plan.h[i][0];show('vTimer');draw();clearInterval(tick);tick=setInterval(draw,500)}
 
 function draw(){
   if(cur===null)return;
@@ -187,7 +188,7 @@ function draw(){
   $('arc').style.stroke=fin?'var(--ok)':'var(--hl)';
   $('go').textContent=s.run?'잠깐 멈춤':s.acc?'계속하기':'시작';
   $('ctrl').classList.toggle('hide',fin);
-  $('camBtn').disabled=!fin;
+  $('camBtn').disabled=!fin||photos.length>=MAXP;
   $('shootHint').textContent=fin?'숙제한 공책이나 책이 잘 보이게 찍어 주세요. 사진에 이름과 시간이 자동으로 적혀요.':'시간이 다 지나면 사진을 찍을 수 있어요.';
 }
 let ac=null;
@@ -195,6 +196,15 @@ function unlock(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioCont
 function chime(){try{unlock();const t0=ac.currentTime+.05;[0,1].forEach(r=>[523.25,659.25,783.99].forEach((f,k)=>{const t=t0+r*1.1+k*.18,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.start(t);o.stop(t+.95)}))}catch(e){}}
 function buzz(){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}chime()}
 
+const MAXP=10;
+function renderPhotos(){
+  $('photoBox').classList.toggle('hide',!photos.length);
+  $('pCount').textContent='사진 '+photos.length+'장 · 잘못 찍은 사진은 × 로 지워요';
+  $('grid').innerHTML=photos.map((p,i)=>'<div class="th"><img src="'+p.u+'" alt="숙제 사진 '+(i+1)+'"><button class="x" data-d="'+i+'" aria-label="사진 '+(i+1)+' 지우기">×</button></div>').join('');
+  $('camBtn').textContent=photos.length?(photos.length>=MAXP?'사진은 '+MAXP+'장까지예요':'사진 더 찍기'):'카메라로 찍기';
+  if(cur!==null)$('camBtn').disabled=!S(cur).done||photos.length>=MAXP;
+  $('save').textContent=photos.length>1?'사진 '+photos.length+'장 카톡으로 보내기':'카톡으로 보내기';
+}
 /* 사진에 이름, 숙제, 시간 찍기 */
 function makePhoto(file){
   const url=URL.createObjectURL(file),img=new Image();
@@ -208,11 +218,11 @@ function makePhoto(file){
     x.fillText(((plan.s?plan.s+' · ':'')+plan.h[cur][0]).slice(0,40),pd,h+pd);
     x.font='400 '+Math.round(fs*.8)+'px "Gothic A1",sans-serif';x.fillStyle='#dfe6ff';
     x.fillText(plan.h[cur][1]+'분 완료 · 끝난 시각 '+stamp(s.done)+' · 촬영 '+stamp(now()),pd,h+pd+fs*1.35);
-    c.toBlob(b=>{photoBlob=b;$('photo').src=URL.createObjectURL(b);$('photoBox').classList.remove('hide');URL.revokeObjectURL(url)},'image/jpeg',.85);
+    c.toBlob(b=>{photos.push({b,u:URL.createObjectURL(b)});renderPhotos();URL.revokeObjectURL(url)},'image/jpeg',.85);
   };
   img.src=url;
 }
-function resultText(){const s=S(cur);return '[숙제 완료] '+(plan.s||'')+'\n'+plan.h[cur][0]+'\n'+plan.h[cur][1]+'분 완료, 끝난 시각 '+stamp(s.done)}
+function resultText(){const s=S(cur);return '[숙제 완료] '+(plan.s||'')+'\n'+plan.h[cur][0]+'\n'+plan.h[cur][1]+'분 완료, 끝난 시각 '+stamp(s.done)+(photos.length?'\n사진 '+photos.length+'장':'')}
 function note(el,t){el.textContent=t;el.classList.remove('hide')}
 async function copy(t,el){try{await navigator.clipboard.writeText(t);note(el,'복사했어요. 카톡 대화방에 붙여 넣으세요.')}catch(e){note(el,'복사가 막혔어요. 글자를 길게 눌러 직접 복사해 주세요.')}}
 
@@ -229,15 +239,16 @@ $('reset').onclick=()=>{st[key(cur)]={acc:0,run:null,done:null};save();draw()};
 $('camBtn').onclick=()=>$('cam').click();
 $('cam').onchange=e=>{const f=e.target.files[0];if(f)makePhoto(f);e.target.value=''};
 $('save').onclick=async()=>{
-  if(!photoBlob)return;const name=(plan.s||'숙제')+'_'+plan.h[cur][0].slice(0,20)+'.jpg';
-  const file=new File([photoBlob],name,{type:'image/jpeg'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],text:resultText()});note($('sendMsg'),'공유 창에서 카카오톡을 골라 선생님께 보내면 끝이에요.');return}
+  if(!photos.length)return;const base=(plan.s||'숙제')+'_'+plan.h[cur][0].slice(0,20);
+  const files=photos.map((p,i)=>new File([p.b],base+(photos.length>1?'_'+(i+1):'')+'.jpg',{type:'image/jpeg'}));
+  if(navigator.canShare&&navigator.canShare({files})){
+    try{await navigator.share({files,text:resultText()});note($('sendMsg'),'공유 창에서 카카오톡을 골라 선생님께 보내면 끝이에요.');return}
     catch(err){if(err&&err.name==='AbortError'){note($('sendMsg'),'보내기를 취소했어요.');return}}
   }
-  const a=document.createElement('a');a.href=URL.createObjectURL(photoBlob);a.download=name;document.body.appendChild(a);a.click();a.remove();
-  note($('sendMsg'),'사진을 저장했어요. 카톡에서 선생님 대화방을 열고 사진을 보내 주세요. 저장이 안 됐다면 사진을 길게 눌러 저장해 주세요.')
+  files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=photos[i].u;a.download=f.name;document.body.appendChild(a);a.click();a.remove()},i*400));
+  note($('sendMsg'),'사진 '+files.length+'장을 저장했어요. 카톡에서 선생님 대화방을 열고 사진을 보내 주세요. 저장이 안 됐다면 사진을 길게 눌러 저장해 주세요.')
 };
+$('grid').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const i=+b.dataset.d;URL.revokeObjectURL(photos[i].u);photos.splice(i,1);renderPhotos()};
 $('copyTxt').onclick=()=>copy(resultText(),$('sendMsg'));
 function loadCode(t){
   const m=String(t).match(/HW1\.([A-Za-z0-9_-]+)/);
